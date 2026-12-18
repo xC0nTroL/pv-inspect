@@ -1,7 +1,7 @@
 ﻿// Network-first service worker: always try the network (bypassing the HTTP cache),
 // fall back to the cached copy so the app still opens without signal.
 // Change CACHE on every release so phones pick up the new version at once.
-const CACHE = "pv-inspect-v4";
+const CACHE = "pv-inspect-v5";
 const SHELL = ["./", "./index.html", "./config.js", "./engine.js", "./knowledge.json", "./manifest.json", "./icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

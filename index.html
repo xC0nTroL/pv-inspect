@@ -63,6 +63,9 @@
   .top-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
   .top h1 { font-weight: 600; font-size: 22px; letter-spacing: -0.3px; margin: 0; line-height: 1; }
   .sync-state { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+  .engine-state { margin-top: 2px; color: var(--dim); }
+  .engine-state .i { width: 12px; height: 12px; margin: 0 -2px 0 -2.5px; }
+  .engine-state.ready { color: var(--muted); }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
   .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
   .dot.off { background: var(--red); }
@@ -313,6 +316,7 @@
       <div>
         <h1>PV Inspect</h1>
         <div class="sync-state" id="syncState"><i class="dot"></i>connecting…</div>
+        <div class="sync-state engine-state" id="engineLine"><svg class="i"><use href="#i-cpu"/></svg>engine · checking…</div>
       </div>
       <button class="round-btn glass" id="setBtn" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
     </div>
@@ -338,6 +342,7 @@
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5a2.5 2.5 0 0 0 0 5H20"/><path d="M9 7h7M9 11h5"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
@@ -872,8 +877,13 @@ function engineText() {
 
 async function refreshStatus() {
   try { Object.assign(state.engine, await engine.probe()); } catch { /* keep the last state */ }
-  const on = state.engine.loaded || state.engine.models_cached;
-  $("#syncState").innerHTML = `<i class="dot ${on ? "on" : "off"}"></i>${store.label} · engine ${state.engine.loaded ? "ready" : on ? "on device" : "not downloaded"}`;
+  const e = state.engine;
+  const dot = state.synced === true ? "on" : state.synced === false ? "off" : "";
+  $("#syncState").innerHTML = `<i class="dot ${dot}"></i>${store.label}${state.synced === false ? " · offline copy" : ""}`;
+  const line = $("#engineLine");
+  line.classList.toggle("ready", !!(e.loaded || e.models_cached));
+  line.innerHTML = `<svg class="i"><use href="#i-cpu"/></svg>engine · ${
+    e.loaded ? "ready" : e.models_cached ? "on this device" : "downloads on first analysis (~110 MB)"}`;
   $("#engState") && ($("#engState").textContent = engineText());
 }
 
@@ -910,13 +920,16 @@ async function selfTest(btn) {
 async function loadRows() {
   try {
     state.rows = await store.list();
+    state.synced = true;
     cacheRows();
   } catch (e) {
+    state.synced = false;
     state.rows = JSON.parse(localStorage.getItem(LS.rows) || "[]");
     toast(`Showing the saved copy: ${e.message}`, 4000);
   }
   renderNext();
   renderView();
+  refreshStatus();
 }
 
 function startApp() {
