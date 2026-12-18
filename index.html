@@ -954,7 +954,8 @@ $("#file").onchange = (e) => {
 addEventListener("popstate", () => { if (!$("#sheet").classList.contains("hidden")) closeSheet(); });
 
 if ("serviceWorker" in navigator && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
-  navigator.serviceWorker.register("sw.js");
+  // some embedded browsers refuse service workers: the app then works online only
+  navigator.serviceWorker.register("sw.js").catch((e) => console.warn("service worker not registered:", e.message));
 }
 
 if (SUPABASE) {
