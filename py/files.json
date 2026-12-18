@@ -4,6 +4,7 @@
  "ensemble_boxes/__init__.py",
  "ensemble_boxes/ensemble_boxes_wbf.py",
  "expert_system.py",
+ "files.json",
  "kbs_engine.py",
  "knowledge_base.yaml",
  "report.py"

@@ -109,6 +109,7 @@
   .sample:hover img { opacity: 1; }
   .sample span { display: block; padding: 8px 10px 10px; font-size: 12.5px; font-weight: 600; line-height: 1.25; text-transform: capitalize; }
   .sample:disabled { opacity: .45; cursor: default; }
+  .sample small { display: block; margin-top: 3px; font-size: 11px; font-weight: 500; color: var(--muted); text-transform: none; }
 
   ol.lines { list-style: none; margin: 0; padding: 4px 14px; border-radius: 18px; counter-reset: ln; }
   ol.lines li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--rule); counter-increment: ln; }
@@ -350,8 +351,10 @@ import { CONFIG } from "./config.js";
    ==================================================================================== */
 const SUPABASE = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_KEY);
 const LS = { tab: "pvi_tab", rows: "pvi_rows" };
-const SAMPLES = ["p1_reversed_polarity", "diodes_along_string", "string_open_circuit", "modules_out",
-                 "widespread_hotspots", "ambiguous_class", "single_hotspot"];
+// demo images from the clean validation set, never seen in training: samples/samples.json (file, title, labels)
+let SAMPLES = [];
+const ABBR = { MultiByPassed: "MBP", MultiDiode: "MD", MultiHotSpot: "MHS", SingleByPassed: "SBP", SingleDiode: "SD",
+               SingleHotSpot: "SHS", StringOpenCircuit: "SOC", StringReversedPolarity: "SRP" };
 const SEV = { 4: "var(--s4)", 3: "var(--s3)", 2: "var(--s2)", 1: "var(--s1)", 0: "var(--s0)" };
 const SEV_HEX = { 4: "#ff6b5b", 3: "#ff8a3d", 2: "#8fb4ff", 1: "#959cab", 0: "#8fd19e" };
 
@@ -542,8 +545,8 @@ async function analyse(file, filename) {
 }
 
 async function analyseSample(name) {
-  const blob = await (await fetch(`samples/${name}.jpg`)).blob();
-  analyse(new File([blob], `${name}.jpg`, { type: "image/jpeg" }), `${name}.jpg`);
+  const blob = await (await fetch(`samples/${name}`)).blob();
+  analyse(new File([blob], name, { type: "image/jpeg" }), name);
 }
 
 /* ====================================================================================
@@ -585,8 +588,9 @@ function viewInspect() {
       <b>Analyse a thermal image</b><span>Drop it here or tap to choose · JPG / PNG · max 15 MB</span>
     </button>
     <div class="h2">Try a sample <small>clean validation set</small></div>
-    <div class="samples">${SAMPLES.map((s) => `<button class="sample glass" data-sample="${s}" ${state.busy ? "disabled" : ""}>
-      <img src="samples/${s}.jpg" alt="" loading="lazy"><span>${s.replaceAll("_", " ")}</span></button>`).join("")}</div>
+    <div class="samples">${SAMPLES.map((s) => `<button class="sample glass" data-sample="${esc(s.file)}" ${state.busy ? "disabled" : ""}>
+      <img src="samples/${esc(s.file)}" alt="" loading="lazy"><span>${esc(s.title)}
+      <small title="Ground-truth labels">${Object.entries(s.labels).map(([c, n]) => `${n}× ${ABBR[c] || c}`).join(" · ")}</small></span></button>`).join("")}</div>
     <div class="h2">How it works</div>
     <ol class="lines glass">
       <li><div><b>Detect</b><span>YOLO26s, YOLO11s and YOLOv9s, fused with Weighted Boxes Fusion (mAP50 0.808)</span></div></li>
@@ -731,6 +735,8 @@ async function openSheet(r) {
       <div class="pills"><span>${fmtDate(r.created_at)} · ${fmtTime(r.created_at)}</span><span>${esc(r.filename)}</span>
         <span>${Math.round(r.inference_ms)} ms</span><span>${rep.raw_detections} detections · ${rep.rejected_detections} rejected</span>
         ${v.needs_review ? `<span class="warn">Needs review</span>` : ""}</div>
+      ${(() => { const s = SAMPLES.find((x) => x.file === r.filename); return s ? `<div class="pills" style="margin-top:6px">
+        <span title="What the human annotators labelled in this demo image">Ground truth: ${Object.entries(s.labels).map(([c, n]) => `${n}× ${esc(c)}`).join(", ")}</span></div>` : ""; })()}
     </div></div>
     <div class="sheet-body"><div class="cols">
       <div class="left">
@@ -957,6 +963,8 @@ if ("serviceWorker" in navigator && location.hostname !== "localhost" && locatio
   // some embedded browsers refuse service workers: the app then works online only
   navigator.serviceWorker.register("sw.js").catch((e) => console.warn("service worker not registered:", e.message));
 }
+
+SAMPLES = await fetch("samples/samples.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => []);
 
 if (SUPABASE) {
   store = await supabaseStore();

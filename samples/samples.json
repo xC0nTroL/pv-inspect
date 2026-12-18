@@ -1,0 +1,191 @@
+[
+ {
+  "file": "p1_reversed_polarity.jpg",
+  "title": "p1 reversed polarity",
+  "labels": {
+   "StringReversedPolarity": 1
+  },
+  "source": "DJI_20220411101513_0134_T_JPG_jpg.rf.6c60e25b934c42b0ea4e69e49f1de589",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "reversed_polarity_string.jpg",
+  "title": "reversed polarity string",
+  "labels": {
+   "StringReversedPolarity": 1
+  },
+  "source": "reverse-polarity-3_jpg.rf.975a13b8b49d13d0c16c1e1069a1178c",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "open_strings.jpg",
+  "title": "open strings",
+  "labels": {
+   "StringOpenCircuit": 4
+  },
+  "source": "String-ANOMALIES1_jpg.rf.962b96afe1f64359e26acd38b7694021",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "string_open_circuit.jpg",
+  "title": "string open circuit",
+  "labels": {
+   "StringOpenCircuit": 1
+  },
+  "source": "1523_jpg.rf.e98411e889b50c95b744542c23d422f3",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "modules_out.jpg",
+  "title": "modules out",
+  "labels": {
+   "SingleByPassed": 1,
+   "MultiByPassed": 1
+  },
+  "source": "13936403-DJI_0064_R_JPG_jpg.rf.247cb4801bcd85a184baa9551be742ad",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "bypassed_module.jpg",
+  "title": "bypassed module",
+  "labels": {
+   "MultiByPassed": 1
+  },
+  "source": "DJI_20220430145601_0083_T-JPG_jpg.rf.d54fa47ad222bf08f7773069bb0eb790",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "bypassed_substrings.jpg",
+  "title": "bypassed substrings",
+  "labels": {
+   "MultiByPassed": 2,
+   "SingleByPassed": 10
+  },
+  "source": "DJI_0225_T_JPG_jpg.rf.6a52e51e99a5efd6e60e881316516d1c",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "diodes_along_string.jpg",
+  "title": "diodes along string",
+  "labels": {
+   "StringReversedPolarity": 1
+  },
+  "source": "DJI_20231221102017_0064_T__2023_12_26_12_31_59_jpg.rf.5d9f377ab8c9624c5a884223cd05d8f2",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "diodes_in_modules.jpg",
+  "title": "diodes in modules",
+  "labels": {
+   "MultiDiode": 4,
+   "MultiHotSpot": 1
+  },
+  "source": "DJI_20231221110015_0033_T__2023_12_26_12_02_32_jpg.rf.2b1d8028a830f8f2fd938a248284124a",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "cell_diodes.jpg",
+  "title": "cell diodes",
+  "labels": {
+   "SingleDiode": 2
+  },
+  "source": "233_jpg.rf.4212ea9a36cf64c7f35bcc6f0b49cda9",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "module_hotspots.jpg",
+  "title": "module hotspots",
+  "labels": {
+   "MultiHotSpot": 2
+  },
+  "source": "2112_jpg.rf.3ae4e0d61519e6e4a2ff44e32a423a58",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "cell_hotspots.jpg",
+  "title": "cell hotspots",
+  "labels": {
+   "SingleHotSpot": 8,
+   "SingleByPassed": 1
+  },
+  "source": "Test_Solar_Image_216_JPG_jpg.rf.9ea954a17e4142758a20eadca010faa4",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "widespread_hotspots.jpg",
+  "title": "widespread hotspots",
+  "labels": {
+   "SingleHotSpot": 3,
+   "StringOpenCircuit": 1,
+   "SingleDiode": 1,
+   "SingleByPassed": 1
+  },
+  "source": "1551866739878_jpg.rf.17184b7a5591506d2cb8c75737bc36ea",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "single_hotspot.jpg",
+  "title": "one hot module",
+  "labels": {
+   "MultiHotSpot": 1
+  },
+  "source": "101MEDIA_DJI_0197_T_JPG_jpg.rf.14a614a870c515a925234c85d9f7b149",
+  "size": [
+   640,
+   640
+  ]
+ },
+ {
+  "file": "ambiguous_class.jpg",
+  "title": "ambiguous class",
+  "labels": {
+   "SingleDiode": 3,
+   "MultiHotSpot": 2,
+   "SingleByPassed": 1
+  },
+  "source": "1898_jpg.rf.4a8d41a1ec513b821b51765947b9fa5f",
+  "size": [
+   640,
+   640
+  ]
+ }
+]
