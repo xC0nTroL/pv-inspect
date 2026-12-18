@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PV Thermal Inspection</title>
+<meta name="theme-color" content="#0c1019">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PV Inspect">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1">
+<link rel="icon" href="icons/icon-192.png?v=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* =================== GLASS THEME (same language as "Meciurile mele") =================== */
+  :root {
+    color-scheme: dark;
+    --accent: #d9bf86; --accent-soft: #e8d3a6; --accent-ink: #1a1406;
+    --chalk: #0c1019;
+    --paper: rgba(255,255,255,0.06);
+    --stub: rgba(255,255,255,0.045);
+    --ink: #f2f3f7; --muted: #959cab; --dim: #646b7a;
+    --rule: rgba(255,255,255,0.09);
+    --glass-edge: rgba(255,255,255,0.12);
+    --glass-blur: blur(22px) saturate(140%);
+    --red: #ff6b5b; --ok: #8fd19e;
+    /* severity: 4 safety, 3 production loss, 2 thermal abnormality, 1 observation, 0 none */
+    --s4: #ff6b5b; --s3: #ff8a3d; --s2: #8fb4ff; --s1: #959cab; --s0: #8fd19e;
+    --font: "Inter Tight", -apple-system, system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--chalk); min-height: 100%; }
+  html, body { margin: 0; }
+  body { font-family: var(--font); font-size: 16px; line-height: 1.45; color: var(--ink); background: transparent;
+    min-height: 100vh; min-height: 100lvh; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+  body::before { content: ""; position: fixed; top: calc(-1 * var(--safe-top)); bottom: calc(-1 * var(--safe-bot) - 40px); left: 0; right: 0;
+    z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(420px 420px at 0% 0%, rgba(96,112,255,0.42), transparent 70%),
+      radial-gradient(380px 380px at 100% 45%, rgba(217,191,134,0.26), transparent 70%),
+      radial-gradient(460px 360px at 30% 100%, rgba(80,150,255,0.18), transparent 70%),
+      var(--chalk); }
+  button, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .hidden { display: none !important; }
+  svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .glass { background: var(--paper); border: 1px solid var(--glass-edge);
+    backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+  .shadow { box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+  .status-scrim { position: fixed; z-index: 20; top: 0; left: 0; right: 0; height: calc(var(--safe-top) * 1.25); pointer-events: none;
+    background: linear-gradient(var(--chalk) 75%, rgba(12,16,25,0)); }
+
+  /* ---------- header + hero ---------- */
+  .top { padding: calc(var(--safe-top) + 16px) 16px 0; max-width: 680px; margin: 0 auto; }
+  .top-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .top h1 { font-weight: 600; font-size: 22px; letter-spacing: -0.3px; margin: 0; line-height: 1; }
+  .sync-state { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.off { background: var(--red); }
+  .round-btn { width: 42px; height: 42px; border-radius: 21px; display: grid; place-items: center; cursor: pointer; color: var(--ink); padding: 0; }
+  .next-wrap { padding: 16px 0 6px; }
+  .hero-card { display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; color: var(--ink);
+    border-radius: 26px; padding: 18px; cursor: pointer; box-shadow: 0 18px 40px rgba(0,0,0,0.35); }
+  .hero-empty { color: var(--muted); text-align: center; padding: 26px 18px; cursor: default; line-height: 1.5; }
+  .hero-empty b { display: block; color: var(--ink); font-size: 19px; font-weight: 600; margin-bottom: 4px; }
+  .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .hero-chip { font-size: 12px; font-weight: 600; color: var(--accent); padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(217,191,134,0.45); }
+  .hero-in { font-size: 12.5px; color: var(--muted); }
+  .hero-when { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+  .hero-time { font-size: 56px; font-weight: 300; letter-spacing: -2px; line-height: 0.95; }
+  .hero-date { font-size: 14px; font-weight: 500; color: var(--muted); padding-bottom: 6px; text-align: right; }
+  .hero-teams { font-size: 17px; font-weight: 600; line-height: 1.3; }
+  .hero-sub { font-size: 14px; color: var(--muted); margin-top: -6px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pills span { font-size: 12.5px; font-weight: 500; padding: 7px 11px; border-radius: 999px; background: rgba(255,255,255,0.08); }
+  .pills .warn { background: rgba(217,191,134,0.18); color: var(--accent); }
+  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.15); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .busy-row { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+
+  /* ---------- main + sections ---------- */
+  main { padding: 0 16px calc(var(--safe-bot) + 112px); max-width: 680px; margin: 0 auto; }
+  .h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; margin: 26px 2px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .h2 small { font-size: 13px; color: var(--muted); font-weight: 500; letter-spacing: 0; }
+  .muted { color: var(--muted); }
+
+  .drop { width: 100%; border-radius: 26px; padding: 30px 18px; text-align: center; cursor: pointer; color: var(--ink);
+    border: 1.5px dashed rgba(255,255,255,0.22); background: rgba(255,255,255,0.04); display: grid; justify-items: center; gap: 6px;
+    transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: rgba(217,191,134,0.08); }
+  .drop .badge { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); margin-bottom: 8px; }
+  .drop .badge svg { width: 26px; height: 26px; stroke-width: 2; }
+  .drop b { font-size: 19px; font-weight: 600; }
+  .drop span { font-size: 13.5px; color: var(--muted); }
+
+  .samples { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; scroll-snap-type: x mandatory; }
+  .samples::-webkit-scrollbar { display: none; }
+  .sample { flex: none; width: 132px; border-radius: 18px; overflow: hidden; padding: 0; cursor: pointer; text-align: left; color: var(--ink); scroll-snap-align: start; }
+  .sample img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; opacity: .85; }
+  .sample:hover img { opacity: 1; }
+  .sample span { display: block; padding: 8px 10px 10px; font-size: 12.5px; font-weight: 600; line-height: 1.25; text-transform: capitalize; }
+  .sample:disabled { opacity: .45; cursor: default; }
+
+  ol.lines { list-style: none; margin: 0; padding: 4px 14px; border-radius: 18px; counter-reset: ln; }
+  ol.lines li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--rule); counter-increment: ln; }
+  ol.lines li:last-child { border-bottom: 0; }
+  ol.lines li::before { content: counter(ln); color: var(--accent); font-weight: 600; font-size: 14px; padding-top: 1px; }
+  ol.lines b { font-weight: 600; display: block; }
+  ol.lines span { font-size: 13.5px; color: var(--muted); }
+
+  /* ---------- chips + tickets (history) ---------- */
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 16px 0 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { flex: none; border: 1.5px solid rgba(255,255,255,0.14); background: transparent; color: var(--ink); border-radius: 999px;
+    padding: 7px 12px; font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .chips button span { color: var(--muted); font-weight: 500; margin-left: 2px; }
+  .chips button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .chips button[aria-selected="true"] span { color: var(--accent-ink); }
+
+  .month { font-size: 24px; font-weight: 600; letter-spacing: -0.5px; margin: 18px 2px 8px; }
+  .ticket { display: flex; align-items: stretch; width: 100%; padding: 0; border-radius: 16px; overflow: hidden; margin-bottom: 10px;
+    text-align: left; color: var(--ink); cursor: pointer; }
+  .stub { width: 68px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: var(--stub); border-right: 1.5px dashed rgba(255,255,255,0.14); padding: 10px 0; }
+  .stub b { font-size: 22px; font-weight: 600; line-height: 1; }
+  .stub span { font-size: 10.5px; color: var(--muted); letter-spacing: 0.4px; text-transform: uppercase; }
+  .tk-body { flex: 1; min-width: 0; padding: 11px 14px; display: flex; flex-direction: column; gap: 5px; }
+  .tk-body .t { font-size: 14.5px; font-weight: 600; line-height: 1.25; }
+  .tk-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .tk-meta .s { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tk-n { font-size: 12.5px; font-weight: 600; color: var(--accent-soft); white-space: nowrap; }
+  .tk-review { font-size: 11px; font-weight: 600; color: var(--accent); }
+  .empty { text-align: center; color: var(--muted); padding: 48px 12px; }
+  .empty b { display: block; color: var(--ink); font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+
+  /* ---------- stats ---------- */
+  .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 16px; }
+  .stat { border-radius: 18px; padding: 14px; }
+  .stat b { display: block; font-size: 34px; font-weight: 600; line-height: 1; letter-spacing: -1px; white-space: nowrap; }
+  .stat b em { font-style: normal; font-size: .5em; font-weight: 600; letter-spacing: 0; margin-left: 2px; }
+  .stat span { font-size: 14px; color: var(--muted); }
+  .stat small { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); font-size: 12.5px; color: var(--muted); }
+  .bars { border-radius: 18px; padding: 14px; margin-top: 8px; }
+  .bars h3 { margin: 0 0 12px; font-weight: 600; font-size: 19px; }
+  .bar { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; margin-bottom: 11px; font-size: 14.5px; }
+  .bar i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--rule); position: relative; overflow: hidden; }
+  .bar i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--c, var(--accent)); border-radius: 4px; }
+  .bar .v { font-weight: 600; }
+
+  /* ---------- knowledge ---------- */
+  .mblock { border-radius: 18px; margin-bottom: 8px; padding: 14px; }
+  .mhead { display: flex; align-items: center; gap: 12px; }
+  .code { flex: none; min-width: 44px; height: 34px; padding: 0 8px; border-radius: 10px; display: grid; place-items: center;
+    font-weight: 700; font-size: 12.5px; color: #12100c; background: var(--c, var(--accent)); letter-spacing: .3px; }
+  .mhead .nm { min-width: 0; flex: 1; }
+  .mhead .nm b { display: block; font-weight: 600; font-size: 16px; }
+  .mhead .nm span { font-size: 12.5px; color: var(--muted); }
+  .pr { text-align: right; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pr.weak b { color: var(--accent); }
+  .mblock p { margin: 10px 0 0; font-size: 14.5px; }
+  .mblock p.e { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+  .mblock .act { border-top: 1px solid var(--rule); margin-top: 10px; padding-top: 10px; font-size: 14px; }
+  .mblock .act em { font-style: normal; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; margin-right: 6px; }
+  dl.facts { margin: 0; border-radius: 18px; padding: 4px 14px; }
+  dl.facts div { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  dl.facts div:last-child { border-bottom: 0; }
+  dt { color: var(--muted); font-size: 14.5px; }
+  dd { margin: 0; font-weight: 500; text-align: right; }
+  dl.facts.mono dt, dl.facts.mono dd { font-family: var(--mono); font-size: 13px; }
+  .rules li { grid-template-columns: 40px 1fr !important; }
+  .rules li::before { content: none !important; }
+  .rid { font-family: var(--mono); font-size: 12.5px; font-weight: 700; color: var(--accent); padding-top: 2px; }
+  dl.facts.sev-list div { grid-template-columns: auto 1fr; align-items: center; gap: 14px; }
+  dl.facts.sev-list dd { text-align: left; }
+  .sev-list dd span { display: block; color: var(--muted); font-size: 13.5px; font-weight: 400; }
+
+  /* ---------- bottom nav ---------- */
+  .bottom-nav { position: fixed; z-index: 15; left: 18px; right: 18px; bottom: calc(var(--safe-bot) + 14px); max-width: 520px; margin: 0 auto;
+    height: 62px; border-radius: 31px; padding: 6px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px;
+    background: rgba(22,26,38,0.72); border: 1px solid var(--glass-edge); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: 0 12px 34px rgba(0,0,0,0.45); }
+  .bottom-nav button { border: 0; border-radius: 25px; background: transparent; color: var(--muted); font-size: 11px; font-weight: 600;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+  .bottom-nav button[aria-selected="true"] { background: rgba(255,255,255,0.10); color: var(--ink); }
+  .bottom-nav button[aria-selected="true"] svg { color: var(--accent); }
+
+  /* ---------- sheet (inspection report) ---------- */
+  .sheet { position: fixed; inset: 0; z-index: 25; overflow-y: auto; background: var(--chalk); padding-bottom: calc(var(--safe-bot) + 40px); }
+  .sheet::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(420px 420px at 0% 0%, rgba(96,112,255,0.30), transparent 70%), radial-gradient(380px 380px at 100% 60%, rgba(217,191,134,0.18), transparent 70%), var(--chalk); }
+  @media (prefers-reduced-motion: no-preference) {
+    .sheet:not(.hidden) { animation: up .25s ease-out; }
+    @keyframes up { from { transform: translateY(24px); opacity: .4; } to { transform: none; opacity: 1; } }
+  }
+  .sheet-head { padding: calc(var(--safe-top) + 10px) 16px 22px; border-bottom: 1px solid rgba(255,255,255,0.07);
+    background: radial-gradient(120% 100% at 50% 130%, color-mix(in srgb, var(--sev) 30%, transparent), transparent 62%); }
+  .sheet-head .in { max-width: 1080px; margin: 0 auto; }
+  .back { border: 0; background: transparent; color: var(--ink); font-weight: 600; font-size: 16px; padding: 8px 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+  .verdict { display: flex; align-items: center; gap: 18px; margin-top: 10px; }
+  .verdict .big { font-size: 64px; font-weight: 300; letter-spacing: -2px; line-height: .9; color: var(--sev); }
+  .verdict .ttl { font-size: 22px; font-weight: 600; line-height: 1.15; letter-spacing: -0.3px; text-transform: capitalize; }
+  .verdict .rsp { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .sheet-head .pills { margin-top: 16px; }
+  .sheet-body { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  .cols { display: grid; gap: 0 24px; }
+  @media (min-width: 960px) {
+    .cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+    .cols > .left { position: sticky; top: 16px; }
+  }
+  .shot { position: relative; border-radius: 22px; overflow: hidden; margin-top: 18px; background: #05070c; }
+  .shot img { display: block; width: 100%; }
+  .shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .shot g { cursor: pointer; }
+  .seg { display: flex; gap: 6px; margin-top: 10px; }
+  .seg button { flex: 1; padding: 9px 4px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.14); background: transparent; color: var(--ink);
+    font-weight: 600; font-size: 13.5px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .legend { display: flex; gap: 14px; justify-content: center; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  .review { margin-top: 18px; padding: 16px; border-radius: 18px; display: grid; gap: 8px; font-size: 14.5px;
+    background: rgba(217,191,134,0.10); border: 1px solid rgba(217,191,134,0.45); }
+  .review b { color: var(--accent); display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .review ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+
+  .finds { border-radius: 18px; padding: 2px 14px; }
+  .finds details { border-bottom: 1px solid var(--rule); }
+  .finds details:last-child { border-bottom: 0; }
+  .finds summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 0; cursor: pointer; }
+  .finds summary::-webkit-details-marker { display: none; }
+  .finds summary .nm { flex: 1; min-width: 0; }
+  .finds summary .nm b { display: block; font-weight: 600; font-size: 15.5px; }
+  .finds summary .nm b em { font-style: normal; color: var(--accent); }
+  .finds summary .nm span { font-size: 12.5px; color: var(--muted); }
+  .finds summary .sc { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+  .chev { color: var(--muted); transition: transform .15s ease; }
+  details[open] .chev { transform: rotate(90deg); }
+  .fbody { padding: 0 0 14px 56px; display: grid; gap: 10px; font-size: 14px; }
+  .fbody em { display: block; font-style: normal; font-size: 11.5px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--dim); margin-bottom: 2px; }
+  .fbody ul { margin: 0; padding-left: 16px; }
+  pre.why { margin: 0; font-family: var(--mono); font-size: 11.5px; line-height: 1.55; color: var(--muted); white-space: pre-wrap; }
+  .pattern { margin-top: 8px; border-radius: 18px; padding: 14px; border: 1.5px dashed rgba(255,255,255,0.18); }
+  .pattern b { font-weight: 600; text-transform: capitalize; }
+  .pattern p { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+  .trace { border-radius: 18px; padding: 6px 14px; }
+  .trace li { display: grid; grid-template-columns: 40px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+  .trace li:last-child { border-bottom: 0; }
+  .trace ol { list-style: none; margin: 0; padding: 0; }
+  .trace .note { font-size: 12.5px; color: var(--dim); padding: 8px 0 4px; }
+  .danger { display: block; margin: 30px auto 0; border: 0; background: transparent; color: var(--red); cursor: pointer; font-size: 14px; font-weight: 600; }
+
+  /* ---------- forms: login + settings ---------- */
+  .login { min-height: 100vh; padding: calc(var(--safe-top) + 64px) 20px 32px;
+    background: radial-gradient(90% 50% at 50% 100%, rgba(217,191,134,0.20), transparent 70%); }
+  .login-in { max-width: 420px; margin: 0 auto; }
+  .login h1 { font-weight: 600; font-size: 44px; line-height: 1; margin: 0 0 8px; letter-spacing: -0.8px; }
+  .login p { color: var(--muted); margin: 0 0 28px; }
+  form.mine { display: grid; gap: 14px; }
+  form.card { border-radius: 18px; padding: 14px; }
+  label { display: grid; gap: 6px; font-size: 14.5px; color: var(--muted); }
+  input[type=text], input[type=email], input[type=password], input[type=url] { width: 100%; border: 1.5px solid rgba(255,255,255,0.12);
+    background: #0b0e16; border-radius: 10px; padding: 11px 12px; font-size: 16px; color: var(--ink); }
+  .primary { border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink); height: 48px; font-weight: 600; font-size: 16px; cursor: pointer; width: 100%; }
+  .primary:disabled { opacity: .6; }
+  .hint { font-size: 13px; color: var(--muted); }
+  .err { color: #ffb4ab; font-weight: 600; min-height: 1.4em; }
+  .logout { display: block; margin: 28px auto 0; border: 0; background: transparent; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 14px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(var(--safe-bot) + 92px); transform: translateX(-50%); background: #f2f3f7; color: #12151d;
+    padding: 11px 16px; border-radius: 12px; font-weight: 500; font-size: 15px; z-index: 40; max-width: calc(100% - 32px); box-shadow: 0 8px 20px rgba(0,0,0,.3); }
+  .foot { text-align: center; color: var(--dim); font-size: 12px; margin-top: 36px; }
+
+  @media (min-width: 960px) {
+    .top, main { max-width: 760px; }
+    .hero-time { font-size: 64px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .rise { animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  }
+</style>
+</head>
+<body>
+<div class="status-scrim"></div>
+
+<!-- login (only when Supabase is configured) -->
+<section id="login" class="login hidden">
+  <div class="login-in">
+    <h1>PV Inspect</h1>
+    <p>Thermal anomalies in PV arrays, diagnosed by a YOLO ensemble and a rule-based expert system.</p>
+    <form id="loginForm" class="mine">
+      <label>Email <input type="email" name="email" autocomplete="username" required></label>
+      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+      <div class="err" id="loginErr"></div>
+      <button class="primary" type="submit">Sign in</button>
+    </form>
+  </div>
+</section>
+
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="top-row">
+      <div>
+        <h1>PV Inspect</h1>
+        <div class="sync-state" id="syncState"><i class="dot"></i>connecting…</div>
+      </div>
+      <button class="round-btn glass" id="setBtn" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+    </div>
+    <div class="next-wrap"><div id="next"></div></div>
+  </header>
+  <main id="view"></main>
+  <nav class="bottom-nav" id="nav" role="tablist">
+    <button data-tab="inspect" role="tab"><svg class="i"><use href="#i-scan"/></svg>Inspect</button>
+    <button data-tab="history" role="tab"><svg class="i"><use href="#i-list"/></svg>History</button>
+    <button data-tab="stats" role="tab"><svg class="i"><use href="#i-chart"/></svg>Statistics</button>
+    <button data-tab="kb" role="tab"><svg class="i"><use href="#i-book"/></svg>Knowledge</button>
+  </nav>
+</div>
+
+<section id="sheet" class="sheet hidden" aria-modal="true" role="dialog"></section>
+<div id="toast" class="toast hidden" role="status"></div>
+<input type="file" id="file" accept="image/*" hidden>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5a2.5 2.5 0 0 0 0 5H20"/><path d="M9 7h7M9 11h5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+</svg>
+
+<script type="module">
+import { CONFIG } from "./config.js";
+
+/* ====================================================================================
+   State and helpers
+   ==================================================================================== */
+const SUPABASE = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_KEY);
+const LS = { tab: "pvi_tab", rows: "pvi_rows" };
+const SAMPLES = ["p1_reversed_polarity", "diodes_along_string", "string_open_circuit", "modules_out",
+                 "widespread_hotspots", "ambiguous_class", "single_hotspot"];
+const SEV = { 4: "var(--s4)", 3: "var(--s3)", 2: "var(--s2)", 1: "var(--s1)", 0: "var(--s0)" };
+const SEV_HEX = { 4: "#ff6b5b", 3: "#ff8a3d", 2: "#8fb4ff", 1: "#959cab", 0: "#8fd19e" };
+
+const state = { rows: [], tab: localStorage.getItem(LS.tab) || "inspect", filter: "all", busy: "", progress: "", kb: null,
+                engine: { loaded: false, models_cached: false } };
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const prio = (r) => (r.priority && r.priority !== "—" ? r.priority : "OK");
+const title = (r) => (r.severity === 0 ? "No anomaly" : cap(r.status.replace(", human review needed", "")));
+
+function ago(iso) {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} days ago`;
+}
+
+function toast(msg, ms = 2600) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => t.classList.add("hidden"), ms);
+}
+
+/** The summary columns, derived from the report exactly like the Supabase trigger inspections_derive. */
+function derive(row) {
+  const v = row.report.verdict;
+  return { ...row, severity: v.severity, priority: v.priority, status: v.status, needs_review: v.needs_review,
+           n_confirmed: v.n_confirmed, n_possible: v.n_possible };
+}
+
+/** Top finding, for one-line summaries. */
+function headline(r) {
+  const f = [...r.report.findings].sort((a, b) => b.severity - a.severity || b.score - a.score);
+  if (!f.length) return r.report.patterns.length ? cap(r.report.patterns[0].name) : "Nothing kept by the rules";
+  const same = f.filter((x) => x.cls === f[0].cls).length;
+  const more = new Set(f.map((x) => x.cls)).size - 1;
+  return `${same > 1 ? same + "× " : ""}${f[0].cls}${more > 0 ? ` +${more} other` : ""}`;
+}
+
+/* ====================================================================================
+   Storage: Supabase when configured, otherwise this browser (IndexedDB). Same row shape.
+   ==================================================================================== */
+const localStore = (() => {
+  const open = new Promise((res, rej) => {
+    const r = indexedDB.open("pv-inspect", 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore("inspections", { keyPath: "id" }); r.result.createObjectStore("images"); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  const run = async (stores, mode, fn) => {
+    const db = await open;
+    return new Promise((res, rej) => {
+      const tx = db.transaction(stores, mode);
+      const out = fn(tx);
+      tx.oncomplete = () => res(out?.result);
+      tx.onerror = () => rej(tx.error);
+    });
+  };
+  const urls = new Map();
+  return {
+    label: "Local mode · this browser",
+    async list() {
+      const rows = await run(["inspections"], "readonly", (tx) => tx.objectStore("inspections").getAll());
+      return rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    },
+    async save({ file, filename, width, height, inference_ms, report }) {
+      const row = derive({ id: crypto.randomUUID(), created_at: new Date().toISOString(), filename,
+                           image_path: crypto.randomUUID(), width, height, inference_ms, report, note: null });
+      await run(["inspections", "images"], "readwrite", (tx) => {
+        tx.objectStore("images").put(file, row.image_path);
+        tx.objectStore("inspections").put(row);
+      });
+      return row;
+    },
+    async remove(row) {
+      await run(["inspections", "images"], "readwrite", (tx) => {
+        tx.objectStore("images").delete(row.image_path);
+        tx.objectStore("inspections").delete(row.id);
+      });
+    },
+    async imageUrl(row) {
+      if (!urls.has(row.id)) {
+        const blob = await run(["images"], "readonly", (tx) => tx.objectStore("images").get(row.image_path));
+        urls.set(row.id, blob ? URL.createObjectURL(blob) : "");
+      }
+      return urls.get(row.id);
+    },
+  };
+})();
+
+async function supabaseStore() {
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  const BUCKET = "inspection-images";
+  const urls = new Map();
+  const check = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  return {
+    sb,
+    label: "Supabase",
+    async list() {
+      return check(await sb.from("inspections").select("*").order("created_at", { ascending: false }));
+    },
+    async save({ file, filename, width, height, inference_ms, report }) {
+      const ext = (filename.match(/\.[a-z0-9]+$/i)?.[0] || ".jpg").toLowerCase();
+      const path = `${crypto.randomUUID()}${ext}`;
+      check(await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || "image/jpeg" }));
+      // severity, priority, counts and the findings rows are filled in by the database triggers (02_triggers.sql)
+      return check(await sb.from("inspections").insert({ filename, image_path: path, width, height, inference_ms, report }).select("*").single());
+    },
+    async remove(row) {
+      check(await sb.from("inspections").delete().eq("id", row.id));
+      await sb.storage.from(BUCKET).remove([row.image_path]);
+    },
+    async imageUrl(row) {
+      if (!urls.has(row.id)) {
+        const data = check(await sb.storage.from(BUCKET).createSignedUrl(row.image_path, 3600));
+        urls.set(row.id, data.signedUrl);
+      }
+      return urls.get(row.id);
+    },
+  };
+}
+
+let store = localStore;
+
+/* ====================================================================================
+   Analysis engine (engine.js, a Web Worker): models + expert system run on this device
+   ==================================================================================== */
+const engine = (() => {
+  const worker = new Worker("engine.js?v=2", { type: "module" });
+  const pending = new Map();
+  let seq = 0;
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "progress") {
+      state.progress = m.text;
+      $("#busyText") && ($("#busyText").textContent = m.text);
+      if (m.text === "Engine ready") { state.engine.loaded = true; state.engine.models_cached = true; refreshStatus(); }
+      return;
+    }
+    const p = pending.get(m.id);
+    pending.delete(m.id);
+    m.ok ? p.resolve(m.result) : p.reject(new Error(m.error));
+  };
+  const call = (type, payload = {}, transfer = []) => new Promise((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ id, type, ...payload }, transfer);
+  });
+  return {
+    probe: () => call("probe"),
+    init: () => call("init"),
+    analyze: async (file) => {
+      const bytes = await file.arrayBuffer();
+      return call("analyze", { bytes }, [bytes]);
+    },
+  };
+})();
+
+async function analyse(file, filename) {
+  if (state.busy) return;
+  if (file.size > 15 * 1024 * 1024) return toast("The image is larger than 15 MB", 3500);
+  state.busy = filename;
+  state.progress = state.engine.loaded ? "3 models + 12 rules…" : "Starting the engine…";
+  renderNext();
+  renderView();
+  try {
+    const res = await engine.analyze(file);
+    state.engine.loaded = true;
+    const row = await store.save({ file, filename, width: res.width, height: res.height, inference_ms: res.inference_ms, report: res.report });
+    state.rows.unshift(row);
+    cacheRows();
+    openSheet(row);
+  } catch (e) {
+    toast(e.message, 5000);
+  } finally {
+    state.busy = "";
+    renderNext();
+    renderView();
+    refreshStatus();
+  }
+}
+
+async function analyseSample(name) {
+  const blob = await (await fetch(`samples/${name}.jpg`)).blob();
+  analyse(new File([blob], `${name}.jpg`, { type: "image/jpeg" }), `${name}.jpg`);
+}
+
+/* ====================================================================================
+   Rendering: header hero, tabs, inspection sheet
+   ==================================================================================== */
+function renderNext() {
+  const el = $("#next");
+  if (state.busy) {
+    el.innerHTML = `<div class="hero-card glass"><div class="hero-top"><span class="hero-chip">Analysing</span></div>
+      <div class="hero-teams">${esc(state.busy)}</div>
+      <div class="busy-row"><span class="spin"></span><span id="busyText">${esc(state.progress)}</span></div>
+      ${state.engine.loaded ? "" : `<div class="hero-sub" style="margin-top:0">The first analysis downloads the engine once (~110 MB), then it works offline.</div>`}</div>`;
+    return;
+  }
+  const r = state.rows[0];
+  if (!r) {
+    el.innerHTML = `<div class="hero-card glass hero-empty"><b>No inspections yet</b>Analyse a thermal image of a PV array to get a maintenance priority.</div>`;
+    return;
+  }
+  const n = r.n_confirmed + r.n_possible;
+  el.innerHTML = `<div class="hero-card glass rise" role="button" tabindex="0" data-open="${r.id}">
+    <div class="hero-top"><span class="hero-chip">Latest inspection</span><span class="hero-in">${ago(r.created_at)}</span></div>
+    <div class="hero-when"><span class="hero-time" style="color:${SEV[r.severity]}">${prio(r)}</span>
+      <span class="hero-date">${fmtDate(r.created_at)}<br>${fmtTime(r.created_at)}</span></div>
+    <div><div class="hero-teams">${esc(title(r))} · ${esc(headline(r))}</div></div>
+    <div class="pills"><span>${n} finding${n === 1 ? "" : "s"}</span><span>${esc(r.filename)}</span>
+      ${r.needs_review ? `<span class="warn">Needs review</span>` : ""}</div></div>`;
+}
+
+function renderView() {
+  document.querySelectorAll("#nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
+  ({ inspect: viewInspect, history: viewHistory, stats: viewStats, kb: viewKnowledge })[state.tab]();
+}
+
+function viewInspect() {
+  $("#view").innerHTML = `
+    <button class="drop" id="drop" ${state.busy ? "disabled" : ""}>
+      <span class="badge"><svg class="i"><use href="#i-upload"/></svg></span>
+      <b>Analyse a thermal image</b><span>Drop it here or tap to choose · JPG / PNG · max 15 MB</span>
+    </button>
+    <div class="h2">Try a sample <small>clean validation set</small></div>
+    <div class="samples">${SAMPLES.map((s) => `<button class="sample glass" data-sample="${s}" ${state.busy ? "disabled" : ""}>
+      <img src="samples/${s}.jpg" alt="" loading="lazy"><span>${s.replaceAll("_", " ")}</span></button>`).join("")}</div>
+    <div class="h2">How it works</div>
+    <ol class="lines glass">
+      <li><div><b>Detect</b><span>YOLO26s, YOLO11s and YOLOv9s, fused with Weighted Boxes Fusion (mAP50 0.808)</span></div></li>
+      <li><div><b>Reason</b><span>12 IF-THEN rules validate, merge and diagnose every anomaly</span></div></li>
+      <li><div><b>Decide</b><span>one priority from P1 to P4, the actions, and what a human must check</span></div></li>
+    </ol>
+    <p class="hint" style="margin:10px 2px 0">Everything runs on this device: the image is analysed in your browser, not on a server.</p>
+    <div class="foot">KBS project · Tema 26</div>`;
+  const drop = $("#drop");
+  drop.onclick = () => $("#file").click();
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => {
+    e.preventDefault();
+    drop.classList.remove("over");
+    const f = e.dataTransfer.files[0];
+    if (f) analyse(f, f.name);
+  };
+}
+
+const FILTERS = [["all", "All"], ["P1", "P1"], ["P2", "P2"], ["P3", "P3"], ["P4", "P4"], ["review", "Needs review"]];
+function viewHistory() {
+  const rows = state.rows;
+  const count = (k) => (k === "all" ? rows.length : k === "review" ? rows.filter((r) => r.needs_review).length : rows.filter((r) => r.priority === k).length);
+  const shown = rows.filter((r) => state.filter === "all" || (state.filter === "review" ? r.needs_review : r.priority === state.filter));
+  const months = new Map();
+  shown.forEach((r) => {
+    const m = new Date(r.created_at).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    months.set(m, [...(months.get(m) || []), r]);
+  });
+  $("#view").innerHTML = `
+    <div class="chips" role="tablist">${FILTERS.map(([k, l]) =>
+      `<button data-filter="${k}" aria-selected="${state.filter === k}">${l} <span>${count(k)}</span></button>`).join("")}</div>
+    ${shown.length ? [...months].map(([m, rs]) => `<div class="month">${m}</div>${rs.map(ticket).join("")}`).join("")
+      : `<div class="empty"><b>Nothing here</b>${rows.length ? "No inspection matches this filter." : "Run an inspection from the Inspect tab."}</div>`}`;
+}
+
+function ticket(r) {
+  const d = new Date(r.created_at);
+  const n = r.n_confirmed + r.n_possible;
+  return `<button class="ticket glass shadow" data-open="${r.id}">
+    <div class="stub"><b style="color:${SEV[r.severity]}">${prio(r)}</b><span>${d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}</span></div>
+    <div class="tk-body"><div class="t">${esc(title(r))} · ${esc(headline(r))}</div>
+      <div class="tk-meta"><span class="s">${fmtTime(r.created_at)} · ${esc(r.filename)}</span>
+      <span class="tk-n">${r.needs_review ? `<span class="tk-review">review · </span>` : ""}${n} finding${n === 1 ? "" : "s"}</span></div></div></button>`;
+}
+
+function viewStats() {
+  const rows = state.rows;
+  const total = rows.length;
+  const review = rows.filter((r) => r.needs_review).length;
+  const urgent = rows.filter((r) => r.priority === "P1" || r.priority === "P2").length;
+  const avgMs = total ? rows.reduce((a, r) => a + (r.inference_ms || 0), 0) / total : 0;
+  const byClass = {};
+  rows.forEach((r) => r.report.findings.forEach((f) => (byClass[f.cls] = byClass[f.cls] || { n: 0, sev: f.severity }).n++));
+  const classes = Object.entries(byClass).sort((a, b) => b[1].n - a[1].n);
+  const maxC = Math.max(1, ...classes.map(([, v]) => v.n));
+  const prios = ["P1", "P2", "P3", "P4", "—"].map((p) => [p, rows.filter((r) => r.priority === p).length]);
+  const maxP = Math.max(1, ...prios.map(([, n]) => n));
+  const pct = (a) => (total ? Math.round((100 * a) / total) : 0);
+  $("#view").innerHTML = `
+    <div class="stats-grid">
+      <div class="stat glass"><b>${total}</b><span>Inspections</span><small>stored in ${SUPABASE ? "Supabase" : "this browser"}</small></div>
+      <div class="stat glass"><b style="color:var(--s3)">${urgent}</b><span>Urgent (P1 + P2)</span><small>${pct(urgent)}% of all</small></div>
+      <div class="stat glass"><b style="color:var(--accent)">${pct(review)}<em>%</em></b><span>Need human review</span><small>${review} reports flagged by the rules</small></div>
+      <div class="stat glass"><b>${Math.round(avgMs)}<em>ms</em></b><span>Average analysis</span><small>3 models + WBF + expert system</small></div>
+    </div>
+    <div class="bars glass"><h3>By priority</h3>${prios.map(([p, n]) => `<div class="bar"><span>${p === "—" ? "No anomaly" : p}</span><span class="v">${n}</span>
+      <i style="--w:${(100 * n) / maxP}%;--c:${SEV[{ P1: 4, P2: 3, P3: 2, P4: 1 }[p] ?? 0]}"></i></div>`).join("")}</div>
+    <div class="bars glass"><h3>Findings by defect</h3>${classes.length ? classes.map(([c, v]) => `<div class="bar"><span>${c}</span><span class="v">${v.n}</span>
+      <i style="--w:${(100 * v.n) / maxC}%;--c:${SEV[v.sev]}"></i></div>`).join("") : `<span class="muted">No findings yet.</span>`}</div>`;
+}
+
+async function viewKnowledge() {
+  const kb = state.kb;
+  if (!kb) {
+    $("#view").innerHTML = `<div class="empty"><span class="spin" style="display:inline-block"></span><br>Loading the knowledge base…</div>`;
+    try {
+      state.kb = await (await fetch("knowledge.json", { cache: "no-cache" })).json();
+    } catch {
+      $("#view").innerHTML = `<div class="empty"><b>Offline</b>The knowledge base could not be loaded.</div>`;
+      return;
+    }
+    if (state.tab === "kb") viewKnowledge();
+    return;
+  }
+  const sevs = Object.entries(kb.severity_levels).sort((a, b) => b[0] - a[0]);
+  $("#view").innerHTML = `
+    <div class="h2">Severity scale <small>knowledge_base.yaml v${kb.version}</small></div>
+    <dl class="facts glass sev-list">${sevs.map(([s, l]) => `<div><dt><span class="code" style="--c:${SEV[s]}">${l.priority}</span></dt>
+      <dd>${esc(l.name)}<span>${esc(l.response)}</span></dd></div>`).join("")}</dl>
+    <div class="h2">Defect classes <small>${kb.defects.length}</small></div>
+    ${kb.defects.map((d) => `<div class="mblock glass"><div class="mhead"><span class="code" style="--c:${SEV[d.severity]}">${d.code}</span>
+      <div class="nm"><b>${d.cls}</b><span>${d.level} · severity ${d.severity} · ${d.impact} impact</span></div>
+      <div class="pr ${d.reliability.precision < kb.parameters.min_precision ? "weak" : ""}"><b>P ${d.reliability.precision.toFixed(2)}</b><br>R ${d.reliability.recall.toFixed(2)}</div></div>
+      <p>${esc(d.pattern)}</p><p class="e">${esc(d.effect)}</p><div class="act"><em>Action</em>${esc(d.action)}</div></div>`).join("")}
+    <div class="h2">Rules <small>fired by salience</small></div>
+    <ol class="lines glass rules">${kb.rules.map((r) => `<li><span class="rid">${r.name}</span><div>${esc(r.description)}<br><span>salience ${r.salience}</span></div></li>`).join("")}</ol>
+    <div class="h2">Parameters</div>
+    <dl class="facts glass mono">${Object.entries(kb.parameters).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+    <p class="hint" style="margin-top:14px">Defect interpretations are assumptions, to be validated by a PV maintenance expert.</p>`;
+}
+
+/* ---------- the inspection sheet ---------- */
+function overlay(r, opts) {
+  const { width: W, height: H, report } = r;
+  const s = Math.max(W, H) / 320;
+  const fs = report.findings.filter((f) => f.status === "confirmed" || opts.possible);
+  const box = (b) => `x="${b[0] * W}" y="${b[1] * H}" width="${(b[2] - b[0]) * W}" height="${(b[3] - b[1]) * H}"`;
+  const absorbed = opts.absorbed ? report.absorbed.map((a) =>
+    `<rect ${box(a.box)} fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${s}" stroke-dasharray="${s} ${s * 2}"/>`).join("") : "";
+  const finds = fs.map((f) => {
+    const c = SEV_HEX[f.severity];
+    const label = `${f.code} ${f.score.toFixed(2)}`;
+    const lw = label.length * s * 4.7 + s * 4;
+    const y1 = f.box[1] * H;
+    const ly = y1 > s * 12 ? y1 - s * 10 : y1;
+    return `<g data-f="${f.id}"><rect ${box(f.box)} rx="${s * 1.5}" fill="transparent" stroke="${c}" stroke-width="${s * 1.3}"
+      ${f.status === "possible" ? `stroke-dasharray="${s * 4} ${s * 3}"` : ""}/>
+      <rect x="${f.box[0] * W}" y="${ly}" width="${lw}" height="${s * 10}" rx="${s * 3}" fill="${c}"/>
+      <text x="${f.box[0] * W + s * 2}" y="${ly + s * 7.2}" fill="#0c1019" font-size="${s * 7}" font-weight="700" font-family="Inter Tight, sans-serif">${label}</text></g>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${absorbed}${finds}</svg>`;
+}
+
+async function openSheet(r) {
+  const sheet = $("#sheet");
+  const rep = r.report;
+  const v = rep.verdict;
+  const opts = { possible: true, absorbed: false, how: true };
+  const groups = new Map();
+  rep.findings.forEach((f) => groups.set(`${f.status}|${f.cls}`, [...(groups.get(`${f.status}|${f.cls}`) || []), f]));
+  const sorted = [...groups.values()].sort((a, b) => b[0].severity - a[0].severity || b.length - a.length);
+  const n = v.n_confirmed + v.n_possible;
+
+  sheet.style.setProperty("--sev", SEV_HEX[r.severity]);
+  sheet.innerHTML = `
+    <div class="sheet-head"><div class="in">
+      <button class="back" data-close><svg class="i"><use href="#i-back"/></svg>Back</button>
+      <div class="verdict"><div class="big">${prio(r)}</div>
+        <div><div class="ttl">${esc(title(r))}</div><div class="rsp">Severity ${r.severity} · ${esc(v.response)}</div></div></div>
+      <div class="pills"><span>${fmtDate(r.created_at)} · ${fmtTime(r.created_at)}</span><span>${esc(r.filename)}</span>
+        <span>${Math.round(r.inference_ms)} ms</span><span>${rep.raw_detections} detections · ${rep.rejected_detections} rejected</span>
+        ${v.needs_review ? `<span class="warn">Needs review</span>` : ""}</div>
+    </div></div>
+    <div class="sheet-body"><div class="cols">
+      <div class="left">
+        <div class="shot"><img id="shotImg" alt="thermal image"><div id="ov"></div></div>
+        <div class="seg"><button data-opt="possible" aria-pressed="true">Possible findings</button>
+          <button data-opt="absorbed" aria-pressed="false">Merged by rules (${rep.absorbed.length})</button></div>
+        <div class="legend"><span style="--c:var(--s4)"><i></i>Safety</span><span style="--c:var(--s3)"><i></i>Production loss</span>
+          <span style="--c:var(--s2)"><i></i>Abnormality</span></div>
+      </div>
+      <div class="right">
+        ${v.review.length ? `<div class="review"><b><svg class="i"><use href="#i-alert"/></svg>Check before acting</b>
+          <ul>${v.review.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+        ${v.actions.length ? `<div class="h2">Actions <small>most urgent first</small></div>
+          <ol class="lines glass">${v.actions.map((a) => `<li><div>${esc(a)}</div></li>`).join("")}</ol>` : ""}
+        <div class="h2">Findings <small>${v.n_confirmed} confirmed${v.n_possible ? ` · ${v.n_possible} possible` : ""}</small></div>
+        ${n ? `<div class="finds glass">${sorted.map((fs) => findingRow(fs)).join("")}</div>` : `<p class="muted">The rules kept no finding for this image.</p>`}
+        ${rep.patterns.map((p) => `<div class="pattern"><b>Pattern · ${esc(p.name)}</b> <span class="muted">· severity ${p.severity}</span><p>${esc(p.action)}</p></div>`).join("")}
+        <div class="h2">Explanation</div>
+        <div class="seg" style="margin-top:0"><button data-opt="how" aria-pressed="true">How · rule trace</button><button data-opt="why" aria-pressed="false">Why · verdict</button></div>
+        <div class="trace glass" id="trace" style="margin-top:8px"></div>
+        <button class="danger" data-delete>Delete this inspection</button>
+      </div>
+    </div></div>`;
+  sheet.classList.remove("hidden");
+  sheet.scrollTop = 0;
+  document.body.style.overflow = "hidden";
+  history.pushState({ sheet: r.id }, "");
+
+  const drawOverlay = () => ($("#ov", sheet).innerHTML = overlay(r, opts));
+  const drawTrace = () => ($("#trace", sheet).innerHTML = opts.how
+    ? `<div class="note">R1 first rejected ${rep.rejected_detections} low-confidence detections.</div>
+       <ol>${rep.trace.map((t) => `<li><span class="rid">${t.rule}</span><span>${esc(t.effect)}</span></li>`).join("")}</ol>`
+    : `<pre class="why" style="padding:10px 0">${esc(rep.explanation.join("\n"))}</pre>`);
+  drawOverlay();
+  drawTrace();
+  $("#shotImg", sheet).src = await store.imageUrl(r);
+
+  sheet.onclick = async (e) => {
+    const t = e.target.closest("[data-close],[data-opt],[data-delete]");
+    if (!t) return;
+    if (t.hasAttribute("data-close")) return history.back();
+    if (t.dataset.opt) {
+      const o = t.dataset.opt;
+      if (o === "how" || o === "why") {
+        opts.how = o === "how";
+        t.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === t)));
+        return drawTrace();
+      }
+      opts[o] = !opts[o];
+      t.setAttribute("aria-pressed", String(opts[o]));
+      return drawOverlay();
+    }
+    if (t.hasAttribute("data-delete")) {
+      if (!confirm(`Delete the inspection of ${r.filename}? This cannot be undone.`)) return;
+      try {
+        await store.remove(r);
+        state.rows = state.rows.filter((x) => x.id !== r.id);
+        cacheRows();
+        history.back();
+        toast("Inspection deleted");
+      } catch (err) { toast(err.message, 4000); }
+    }
+  };
+}
+
+function findingRow(fs) {
+  const f = fs[0];
+  const scores = fs.map((x) => x.score);
+  const parts = [...new Set(fs.flatMap((x) => x.parts))];
+  return `<details><summary><span class="code" style="--c:${SEV[f.severity]}">${f.code}</span>
+      <span class="nm"><b>${fs.length > 1 ? `<em>${fs.length}× </em>` : ""}${f.cls}</b>
+      <span>${f.level} · ${f.impact} impact${f.status === "possible" ? " · possible" : ""}${parts.length ? ` · includes ${parts.join(", ")}` : ""}</span></span>
+      <span class="sc">${fs.length > 1 ? `${Math.min(...scores).toFixed(2)}–${Math.max(...scores).toFixed(2)}` : f.score.toFixed(2)}</span>
+      <svg class="i chev"><use href="#i-chev"/></svg></summary>
+    <div class="fbody"><div><em>Effect</em>${esc(f.effect)}</div>
+      <div><em>Probable causes</em><ul>${f.causes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>
+      <div><em>Action</em>${esc(f.action)}</div>
+      <div><em>Why this finding</em><pre class="why">${esc(f.why.join("\n"))}</pre></div></div></details>`;
+}
+
+function closeSheet() {
+  $("#sheet").classList.add("hidden");
+  document.body.style.overflow = "";
+  renderNext();
+  renderView();
+}
+
+/* ---------- settings sheet ---------- */
+function openSettings() {
+  const sheet = $("#sheet");
+  sheet.style.setProperty("--sev", "#d9bf86");
+  sheet.innerHTML = `<div class="sheet-head"><div class="in"><button class="back" data-close><svg class="i"><use href="#i-back"/></svg>Back</button>
+      <div class="verdict"><div><div class="ttl">Settings</div><div class="rsp">${store.label}</div></div></div></div></div>
+    <div class="sheet-body" style="max-width:680px">
+      <div class="h2">Analysis engine</div>
+      <dl class="facts glass"><div><dt>Runs</dt><dd>On this device · ONNX Runtime Web + Pyodide</dd></div>
+        <div><dt>Models</dt><dd>YOLO26s, YOLO11s, YOLOv9s · WBF 2:2:1</dd></div>
+        <div><dt>Status</dt><dd id="engState">checking…</dd></div></dl>
+      <div class="mine card glass">
+        <div class="hint">The self-test analyses the 7 demo images here and compares every report with the one the Python
+          reference (onnxruntime on the PC) produced. Nothing is saved.</div>
+        <button class="primary" data-selftest>Run self-test</button>
+        <div id="selfTest" class="hint" style="margin-top:10px"></div></div>
+      <div class="h2">Storage</div>
+      <dl class="facts glass"><div><dt>Where</dt><dd>${SUPABASE ? "Supabase · PostgreSQL" : "This browser · IndexedDB"}</dd></div>
+        <div><dt>Inspections</dt><dd>${state.rows.length}</dd></div></dl>
+      ${SUPABASE ? `<button class="logout" data-logout>Sign out</button>` : `<p class="hint" style="margin-top:12px">Set SUPABASE_URL and SUPABASE_KEY in config.js to store the inspections in Supabase and sign in.</p>`}
+    </div>`;
+  sheet.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  history.pushState({ sheet: "settings" }, "");
+  $("#engState").textContent = engineText();
+  sheet.onclick = async (e) => {
+    if (e.target.closest("[data-close]")) history.back();
+    if (e.target.closest("[data-selftest]")) selfTest(e.target.closest("[data-selftest]"));
+    if (e.target.closest("[data-logout]")) {
+      await store.sb.auth.signOut();
+      localStorage.removeItem(LS.rows);
+      location.reload();
+    }
+  };
+}
+
+/* ====================================================================================
+   Start-up
+   ==================================================================================== */
+function cacheRows() { try { localStorage.setItem(LS.rows, JSON.stringify(state.rows.slice(0, 50))); } catch { /* quota */ } }
+
+function engineText() {
+  const e = state.engine;
+  return e.loaded ? "ready" : e.models_cached ? "downloaded · starts on first analysis" : "not downloaded yet (~110 MB on first analysis)";
+}
+
+async function refreshStatus() {
+  try { Object.assign(state.engine, await engine.probe()); } catch { /* keep the last state */ }
+  const on = state.engine.loaded || state.engine.models_cached;
+  $("#syncState").innerHTML = `<i class="dot ${on ? "on" : "off"}"></i>${store.label} · engine ${state.engine.loaded ? "ready" : on ? "on device" : "not downloaded"}`;
+  $("#engState") && ($("#engState").textContent = engineText());
+}
+
+/* Self-test: the browser engine against the Python reference reports (build_pwa.py), on the 7 samples */
+async function selfTest(btn) {
+  const out = $("#selfTest");
+  btn.disabled = true;
+  try {
+    const ref = await (await fetch("py/reference.json", { cache: "no-cache" })).json();
+    const key = (r) => JSON.stringify([r.verdict.priority, r.verdict.severity, r.verdict.status, r.verdict.n_confirmed,
+      r.verdict.n_possible, r.findings.map((f) => [f.cls, f.status, f.severity, f.score.toFixed(3), f.box.map((v) => v.toFixed(3))])]);
+    const lines = [];
+    let pass = 0;
+    for (const name of Object.keys(ref)) {
+      out.innerHTML = lines.join("<br>") + `${lines.length ? "<br>" : ""}${esc(name)}… ${esc(state.progress || "")}`;
+      const blob = await (await fetch(`samples/${name}`)).blob();
+      const res = await engine.analyze(new File([blob], name));
+      const ok = key(res.report) === key(ref[name]);
+      pass += ok;
+      lines.push(`${ok ? "✓" : "✗"} ${esc(name)} · ${res.report.verdict.priority} (ref ${ref[name].verdict.priority}) · ` +
+                 `${res.report.raw_detections}/${ref[name].raw_detections} detections · ${(res.inference_ms / 1000).toFixed(1)} s`);
+    }
+    out.innerHTML = lines.join("<br>") + `<br><b>${pass}/${lines.length} reports identical to the Python reference</b>`;
+    window.__selftest = { pass, total: lines.length, lines };
+  } catch (e) {
+    out.textContent = `Self-test failed: ${e.message}`;
+    window.__selftest = { error: e.message };
+  } finally {
+    btn.disabled = false;
+    refreshStatus();
+  }
+}
+
+async function loadRows() {
+  try {
+    state.rows = await store.list();
+    cacheRows();
+  } catch (e) {
+    state.rows = JSON.parse(localStorage.getItem(LS.rows) || "[]");
+    toast(`Showing the saved copy: ${e.message}`, 4000);
+  }
+  renderNext();
+  renderView();
+}
+
+function startApp() {
+  $("#login").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  renderNext();
+  renderView();
+  loadRows();
+  refreshStatus();
+}
+
+$("#nav").onclick = (e) => {
+  const b = e.target.closest("button[data-tab]");
+  if (!b) return;
+  state.tab = b.dataset.tab;
+  localStorage.setItem(LS.tab, state.tab);
+  renderView();
+  scrollTo({ top: 0, behavior: "smooth" });
+};
+document.addEventListener("click", (e) => {
+  const open = e.target.closest("[data-open]");
+  if (open && !$("#sheet").contains(open)) {
+    const r = state.rows.find((x) => x.id === open.dataset.open);
+    if (r) openSheet(r);
+  }
+  const s = e.target.closest("[data-sample]");
+  if (s && !state.busy) analyseSample(s.dataset.sample);
+  const f = e.target.closest("[data-filter]");
+  if (f) { state.filter = f.dataset.filter; viewHistory(); }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches(".hero-card[data-open]")) e.target.click();
+  if (e.key === "Escape" && !$("#sheet").classList.contains("hidden")) history.back();
+});
+$("#setBtn").onclick = openSettings;
+$("#file").onchange = (e) => {
+  const f = e.target.files[0];
+  if (f) analyse(f, f.name);
+  e.target.value = "";
+};
+addEventListener("popstate", () => { if (!$("#sheet").classList.contains("hidden")) closeSheet(); });
+
+if ("serviceWorker" in navigator && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+  navigator.serviceWorker.register("sw.js");
+}
+
+if (SUPABASE) {
+  store = await supabaseStore();
+  const { data } = await store.sb.auth.getSession();
+  if (data.session) startApp();
+  else {
+    $("#login").classList.remove("hidden");
+    $("#loginForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      $("#loginErr").textContent = "";
+      const { error } = await store.sb.auth.signInWithPassword({ email: fd.get("email"), password: fd.get("password") });
+      if (error) { $("#loginErr").textContent = error.message; return; }
+      startApp();
+    };
+  }
+} else {
+  startApp();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+# World 5 – knowledge base of the PV thermal-anomaly expert system.
+#
+# Declarative knowledge only: the inference engine (kbs_engine.py) and the rules (expert_system.py) read it,
+# nothing here is code. Three kinds of knowledge:
+#   1. parameters       – operating thresholds, measured in World 4 (error_analysis.ipynb)
+#   2. severity_levels  – the decision scale, inspired by the "classes of abnormality" idea of IEC TS 62446-3
+#                         (the standard's own table is not public; this scale is the project's own)
+#   3. defects          – domain knowledge per class, plus the model's measured reliability for that class
+#
+# ASSUMPTIONS. The dataset does not document its classes. The physical interpretation below is inferred from
+# the class names and the visual patterns in the images, using general PV thermography knowledge (a typical
+# crystalline module has 3 bypass diodes, each protecting one third of the cells). It should be validated by
+# a PV maintenance expert before any real use.
+
+version: 1
+
+# Class index -> name, in the order of the dataset's data.yaml (the model outputs these indices).
+classes: [MultiByPassed, MultiDiode, MultiHotSpot, SingleByPassed, SingleDiode, SingleHotSpot,
+          StringOpenCircuit, StringReversedPolarity]
+
+parameters:
+  conf_accept: 0.40       # best-F1 operating threshold of the ensemble on clean valid (World 4.1)
+  conf_possible: 0.25     # below conf_accept, kept only as "possible" findings for hard classes
+  conf_high: 0.80         # above this, a detection is trusted even for a low-reliability class
+  nested_ioa: 0.70        # share of a box lying inside another box to call it "part of" it (World 4.4)
+  overlap_iou: 0.50       # two different-class findings this close describe the same object
+  min_precision: 0.75     # classes measured below this precision need human confirmation
+  min_recall_possible: 0.75  # classes below this recall also report "possible" findings
+  small_area: 0.00376     # normalised box area of the smallest third of defects (1,540 px² at 640×640)
+  hotspot_cluster: 3      # this many hotspot findings in one image form a pattern
+  module_cluster: 2       # this many module/string findings in one image form a pattern
+  diode_string_cluster: 3 # this many MultiDiode findings and no string finding: the string itself may be faulty
+                          # (World 4: 21 of 27 MultiDiode false alarms lay inside a reversed-polarity string)
+
+# Ordered from least to most serious. Every level has a priority and a response time.
+severity_levels:
+  1: {name: "Observation", priority: P4, response: "no action, keep in the inspection record"}
+  2: {name: "Thermal abnormality", priority: P3, response: "investigate at the next scheduled maintenance"}
+  3: {name: "Production loss", priority: P2, response: "repair within days: the plant is losing energy"}
+  4: {name: "Safety relevant", priority: P1, response: "act immediately: risk of damage or fire"}
+
+# Physical level, from smallest to largest. A finding of a lower level inside one of a higher level is part of it.
+levels: [cell, substring, module, string]
+
+defects:
+  SingleHotSpot:
+    code: SHS
+    level: cell
+    pattern: "one small, sharply warmer area inside a module"
+    probable_causes: ["cracked or defective cell", "local soiling or bird droppings", "partial shading", "poor solder joint"]
+    effect: "local overheating; long-term risk of accelerated degradation and, if severe, backsheet burn"
+    impact: low
+    severity: 2
+    action: "visual inspection and cleaning; re-check thermally; replace the module if the hot spot persists"
+    reliability: {precision: 0.848, recall: 0.772}
+
+  MultiHotSpot:
+    code: MHS
+    level: cell
+    pattern: "several warm cells or areas in the same region"
+    probable_causes: ["soiling or shading over several cells", "multiple cracked cells", "early potential-induced degradation (PID)"]
+    effect: "several cells dissipate energy as heat; measurable output loss"
+    impact: medium
+    severity: 2
+    action: "clean and inspect the area; I-V curve measurement of the affected modules"
+    reliability: {precision: 0.732, recall: 0.802}
+
+  SingleDiode:
+    code: SD
+    level: substring
+    pattern: "one warm stripe, about one third of a module"
+    probable_causes: ["bypass diode conducting because its substring is shaded or damaged", "short-circuited bypass diode"]
+    effect: "the substring is bypassed: about one third of the module's power is lost"
+    impact: medium
+    severity: 3
+    action: "check the junction box and the bypass diode; find the cause in the bypassed substring"
+    reliability: {precision: 0.808, recall: 0.690}
+
+  MultiDiode:
+    code: MD
+    level: substring
+    pattern: "several warm stripes (bypassed substrings) in one or more modules"
+    probable_causes: ["several conducting or short-circuited bypass diodes", "systematic shading", "string-level fault seen module by module"]
+    effect: "several substrings bypassed: one third or more of the output of each affected module is lost"
+    impact: high
+    severity: 3
+    action: "check junction boxes and diodes of the affected modules; check whether the whole string is affected"
+    reliability: {precision: 0.514, recall: 0.522}
+
+  SingleByPassed:
+    code: SBP
+    level: module
+    pattern: "one whole module uniformly warmer than its neighbours"
+    probable_causes: ["module disconnected or open-circuited", "all bypass diodes conducting", "broken connector"]
+    effect: "the module produces no power"
+    impact: high
+    severity: 3
+    action: "check the module's connectors and cabling; replace the module if it is internally open"
+    reliability: {precision: 0.887, recall: 0.923}
+
+  MultiByPassed:
+    code: MBP
+    level: module
+    pattern: "several whole modules uniformly warmer"
+    probable_causes: ["several modules disconnected", "a shared cable or connector fault"]
+    effect: "several modules produce no power"
+    impact: high
+    severity: 3
+    action: "check the common cabling and connectors of the affected modules"
+    reliability: {precision: 0.853, recall: 0.967}
+
+  StringOpenCircuit:
+    code: SOC
+    level: string
+    pattern: "a whole row (string) of modules uniformly warmer"
+    probable_causes: ["blown string fuse", "disconnected string connector or cable", "inverter input or MPPT fault"]
+    effect: "the whole string produces no power"
+    impact: very high
+    severity: 3
+    action: "electrical check of the string: fuse, connectors, inverter input; restore the connection"
+    reliability: {precision: 0.943, recall: 0.833}
+
+  StringReversedPolarity:
+    code: SRP
+    level: string
+    pattern: "a whole string heated with a substring pattern on every module"
+    probable_causes: ["string connected with reversed polarity during installation or repair"]
+    effect: "the string drives current backwards through the bypass diodes; diodes and connectors overheat and the string produces no power"
+    impact: very high
+    severity: 4
+    action: "disconnect the string and have an electrician correct the polarity; check diodes for damage"
+    reliability: {precision: 0.900, recall: 0.562}
